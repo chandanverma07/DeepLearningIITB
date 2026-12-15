@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artificial neuron lab</title>
+<meta name="claude:search" content="An interactive classroom simulator of a single artificial neuron. Learners move sliders for inputs, weights and bias, pick an activation function and watch signals flow step by step through an animated neuron diagram. Extra tabs explain weights with a job-interview scorecard, activation functions with taxi-fare rules, bias with a hiring-threshold chart, and the neuron's math with live formulas and Python code.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6675,#9aa4b2);--line:light-dark(#dfe3e8,#2a313a);--panel:light-dark(#f4f6f8,#182029);--y:#ffd84a;--pos:light-dark(#1d6fe0,#5b9bff);--neg:light-dark(#d9481f,#ff7a52);--ok:light-dark(#1d6fe0,#5b9bff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mut{color:var(--mut)}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);padding:0 16px;cursor:pointer;font-weight:700}
+button.pri{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--pos);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.key{background:var(--y);color:#101418;border-radius:14px;padding:14px 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(28px,4vw,44px);font-weight:800}
+header p{margin:6px 0 0}
+nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+nav a{flex:none;text-decoration:none;color:var(--ink);font-weight:700;padding:10px 14px;border-radius:10px;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
+section[data-tab]{display:none}section[data-tab].on{display:block}
+.lead{max-width:70ch;margin:8px 0 0}
+.tag{display:inline-block;font-weight:700;font-size:14px;background:var(--panel);border-radius:999px;padding:4px 12px;margin-bottom:10px}
+</style>
+<header class="band" style="padding-bottom:12px">
+  <div class="wrap">
+    <div>
+      <h1>Artificial neuron lab</h1>
+      <p class="mut">Change a number, watch the signal move. One neuron, explained step by step.</p>
+    </div>
+    <nav id="nav" aria-label="Lessons">
+      <a href="#simulator">Simulator</a>
+      <a href="#weights">Weights</a>
+      <a href="#activation">Activation</a>
+      <a href="#bias">Bias</a>
+      <a href="#math">The math</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ================= SIMULATOR ================= -->
+<style>
+.sim{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.sim{grid-template-columns:minmax(0,1fr)}}
+#net{width:100%;height:auto;display:block}
+#net text{font-family:Manrope,sans-serif;fill:var(--ink)}
+#net .lab{font-size:15px;font-weight:700}
+#net .val{font-size:17px;font-weight:800}
+#net .small{font-size:13px;fill:var(--mut)}
+#net .node{transition:opacity .3s,stroke-width .3s}
+#net .dim{opacity:.22}
+.ctl{background:var(--panel);border-radius:16px;padding:16px 18px}
+.ctl h3{font-size:17px;margin:4px 0 6px}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.6em;gap:10px;align-items:center}
+.row label{font-weight:700;font-size:15px}
+.row output{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:20px}
+@media(max-width:900px){.steps{grid-template-columns:minmax(0,1fr)}}
+.st{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;transition:opacity .3s,border-color .3s,background .3s}
+.st b{display:block;font-size:15px}
+.st .n{font-weight:800;font-size:14px;color:var(--mut)}
+.st .eq{font-variant-numeric:tabular-nums;font-size:15px;margin-top:4px;overflow-wrap:anywhere}
+.st.fut{opacity:.3}
+.st.cur{border-color:var(--ink);background:var(--y);color:#101418}
+.st.cur .n{color:#101418}
+.say{margin-top:14px;font-size:18px;font-weight:700;min-height:2.4em}
+</style>
+<section data-tab="simulator" class="band">
+  <div class="wrap">
+    <span class="tag">Interactive artificial neuron simulator</span>
+    <h2 style="font-size:clamp(26px,3vw,36px)">What happens inside one artificial neuron?</h2>
+    <p class="lead mut">Three inputs arrive, each is multiplied by its weight, everything is added up with the bias, and the activation function decides the output. Press <b>Play the pass</b> to animate it, or <b>Next step</b> to go one stage at a time.</p>
+    <div class="sim" style="margin-top:18px">
+      <div>
+        <svg id="net" viewBox="0 0 800 430" role="img" aria-label="Animated diagram of a neuron with three inputs, a summation node, bias, activation function and output"></svg>
+        <div class="say" id="say" aria-live="polite"></div>
+      </div>
+      <div class="ctl">
+        <h3>Inputs (x)</h3><div id="cx"></div>
+        <h3 style="margin-top:12px">Weights (w)</h3><div id="cw"></div>
+        <h3 style="margin-top:12px">Bias (b)</h3><div id="cb"></div>
+        <h3 style="margin-top:12px">Activation function</h3>
+        <select id="act" style="width:100%">
+          <option value="sigmoid">Sigmoid (0 to 1)</option>
+          <option value="relu">ReLU (cut negatives)</option>
+          <option value="step">Step (yes / no)</option>
+          <option value="tanh">Tanh (−1 to 1)</option>
+          <option value="linear">Linear (no change)</option>
+        </select>
+        <div class="btns">
+          <button class="pri" id="play">Play the pass</button>
+          <button id="next">Next step</button>
+          <button id="live">Show all</button>
+          <button id="rnd">Random</button>
+        </div>
+      </div>
+    </div>
+    <div class="steps" id="steps"></div>
+  </div>
+</section>
+
+<!-- ================= WEIGHTS ================= -->
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.chips button{min-height:40px;font-size:15px}
+.chips button.on{background:var(--ink);color:var(--bg)}
+.feat{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.feat .h{font-size:13px;color:var(--mut);font-weight:700}
+.bar{position:relative;height:30px;background:var(--panel);border-radius:8px}
+.bar i{position:absolute;top:3px;bottom:3px;border-radius:6px;transition:left .45s,width .45s,background .3s}
+.bar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+.bar::after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:1.5px dashed var(--mut)}
+@media(max-width:700px){.feat{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.feat .nm{grid-column:1/-1}.feat .bar{grid-column:1/-1}}
+.verdict{text-align:center}
+.verdict .big{font-size:64px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.stamp{display:inline-block;margin-top:12px;font-size:26px;font-weight:800;border:4px solid currentColor;border-radius:10px;padding:4px 16px;transform:rotate(-4deg)}
+.stamp.pop{animation:pop .45s ease}
+@keyframes pop{0%{transform:scale(1.6) rotate(-12deg);opacity:0}100%{transform:scale(1) rotate(-4deg);opacity:1}}
+.scale{position:relative;height:56px;margin:22px 0 6px;background:linear-gradient(90deg,var(--panel) 0 100%);border-radius:10px}
+.scale .thr{position:absolute;top:-8px;bottom:-8px;border-left:3px solid var(--neg)}
+.scale .mk{position:absolute;top:8px;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--ink);transition:left .5s}
+.map{margin-top:16px;display:grid;gap:8px}
+.map div{display:grid;grid-template-columns:5em minmax(0,1fr);gap:8px;font-size:15px}
+.map b{font-weight:800}
+</style>
+<section data-tab="weights" class="band">
+  <div class="wrap">
+    <span class="tag">Weight simulation · Analogy: a job interview</span>
+    <h2 style="font-size:clamp(26px,3vw,36px)">Weights decide how much each input matters</h2>
+    <p class="lead mut">The candidate's scores are the <b>inputs</b>. The interviewer's priorities are the <b>weights</b>. Same candidate, different interviewer, different result. A negative weight (salary expectation) pulls the score down.</p>
+    <div class="two" style="margin-top:16px">
+      <div>
+        <div class="mut" style="font-weight:700">Candidate (inputs, 0–10)</div>
+        <div class="chips" id="cand"></div>
+        <div class="mut" style="font-weight:700">Interviewer (weights, −1 to +1)</div>
+        <div class="chips" id="intv"></div>
+        <div class="feat" style="padding-top:0"><span class="h nm">Quality</span><span class="h">Candidate score x</span><span class="h">Importance w</span><span class="h">Contribution w × x</span></div>
+        <div id="feats"></div>
+        <p class="mut" style="font-size:14px">Sample candidates and interviewers, made up for teaching.</p>
+      </div>
+      <div class="ctl verdict">
+        <div class="mut" style="font-weight:700">Interview score  Σ w·x</div>
+        <div class="key" style="margin-top:8px"><div class="big" id="wsc">0</div></div>
+        <div class="scale" id="wscale"><div class="thr" id="wthr"></div><div class="mk" id="wmk"></div></div>
+        <div class="mut" style="font-size:14px;display:flex;justify-content:space-between"><span>−10</span><span style="color:var(--neg);font-weight:700">hire at 10</span><span>30</span></div>
+        <div class="stamp" id="stamp">HIRED</div>
+        <div class="map" style="text-align:left">
+          <div><b>Inputs</b><span>candidate's scores</span></div>
+          <div><b>Weights</b><span>how much the interviewer cares about each</span></div>
+          <div><b>Σ w·x</b><span>the weighted total the neuron computes</span></div>
+          <div><b>Learning</b><span>training adjusts the weights, like an interviewer learning what predicts a good hire</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ACTIVATION ================= -->
+<style>
+#road{width:100%;height:auto;display:block;margin-top:10px}
+#road text{font-family:Manrope,sans-serif;fill:var(--ink);font-size:13px}
+.meter{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.meter .big{font-size:52px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#fare{width:100%;height:320px;display:block}
+#fare text{font-family:Manrope,sans-serif;font-size:13px;fill:var(--mut)}
+.pol{display:grid;gap:8px;margin-top:6px}
+.pol button{text-align:left;padding:10px 14px;display:grid;gap:2px;height:auto;border-color:var(--line)}
+.pol button small{font-weight:500;color:var(--mut);font-size:14px}
+.pol button.on{border-color:var(--ink);background:var(--y);color:#101418}
+.pol button.on small{color:#101418}
+</style>
+<section data-tab="activation" class="band">
+  <div class="wrap">
+    <span class="tag">Activation function · Analogy: taxi fare calculation</span>
+    <h2 style="font-size:clamp(26px,3vw,36px)">The activation function is the fare rule</h2>
+    <p class="lead mut">The distance you travel is like the neuron's score <b>z</b>. The fare rule turns distance into money, just as the activation function turns <b>z</b> into the output <b>a</b>. Different rules give different curve shapes.</p>
+    <div class="two" style="margin-top:16px">
+      <div>
+        <svg id="road" viewBox="0 0 800 150" role="img" aria-label="A taxi on a road marked in kilometres"></svg>
+        <div class="row" style="grid-template-columns:7.5em minmax(0,1fr) 4.5em;margin-top:6px"><label for="km">Distance</label><input type="range" id="km" min="0" max="20" step="0.1" value="6"><output id="kmo"></output></div>
+        <svg id="fare" role="img" aria-label="Fare against distance for the chosen rule"></svg>
+      </div>
+      <div>
+        <div class="key meter"><div><div style="font-weight:700;font-size:14px">Taxi meter  (output a)</div><div class="big" id="fv">₹0</div></div></div>
+        <div class="btns"><button class="pri" id="drive">Drive 0 → 20 km</button></div>
+        <div class="pol" id="pols" style="margin-top:14px"></div>
+        <p class="mut" style="font-size:14px;margin-top:12px">Fares are illustrative. In every rule, z = distance − 3 km: the first 3 km are the "included" zone, which is the bias at work.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= BIAS ================= -->
+<style>
+#bias{width:100%;height:360px;display:block}
+#bias text{font-family:Manrope,sans-serif;font-size:13px;fill:var(--mut)}
+.co{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+@media(max-width:700px){.co{grid-template-columns:minmax(0,1fr)}}
+.co div{background:var(--panel);border-radius:14px;padding:14px 16px}
+.co b{display:block;font-size:17px;margin-bottom:4px}
+</style>
+<section data-tab="bias" class="band">
+  <div class="wrap">
+    <span class="tag">Bias · Analogy: the company's hiring mood</span>
+    <h2 style="font-size:clamp(26px,3vw,36px)">Bias moves the decision point</h2>
+    <p class="lead mut">Before seeing any candidate, a company already leans one way: an eager startup hires easily, an elite firm is strict. That built-in lean is the <b>bias</b>. It shifts the curve left or right without changing what the weights value. The dots are candidates; filled dots get hired.</p>
+    <div class="two" style="margin-top:16px">
+      <div><svg id="bias" role="img" aria-label="Hiring probability against candidate score with a movable decision point"></svg></div>
+      <div class="ctl">
+        <div class="chips" id="bpre"></div>
+        <div class="row"><label for="bw">Weight w</label><input type="range" id="bw" min="0.2" max="3" step="0.1" value="1"><output id="bwo"></output></div>
+        <div class="row"><label for="bb">Bias b</label><input type="range" id="bb" min="-20" max="5" step="0.5" value="-6"><output id="bbo"></output></div>
+        <div class="key" style="margin-top:14px"><div style="font-weight:700;font-size:14px">Decision point  x = −b / w</div><div style="font-size:40px;font-weight:800;line-height:1.1" id="bdp"></div><div id="bhc" style="font-weight:700"></div></div>
+        <p class="mut" style="font-size:15px;margin-bottom:0">Formula: <b>a = sigmoid(w·x + b)</b>. Hired when a ≥ 0.5, which happens exactly when w·x + b ≥ 0.</p>
+      </div>
+    </div>
+    <div class="co">
+      <div><b>Bias up (less negative)</b>The neuron fires more easily. Like a startup that needs people now.</div>
+      <div><b>Bias down (more negative)</b>The neuron needs much stronger input to fire. Like a firm that only takes top scorers.</div>
+      <div><b>No bias (b = 0)</b>The decision point is stuck at 0, so every positive score passes. Bias gives the neuron freedom to choose its own threshold.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= MATH ================= -->
+<style>
+.eqbig{font-size:clamp(22px,3vw,34px);font-weight:800;line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.eqbig .p{color:var(--pos)}.eqbig .q{color:var(--neg)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mut)}
+pre{background:var(--panel);border-radius:14px;padding:16px;font-size:14px;line-height:1.5;margin:0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:24px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section data-tab="math" class="band">
+  <div class="wrap">
+    <span class="tag">Mathematical representation of an artificial neuron</span>
+    <h2 style="font-size:clamp(26px,3vw,36px)">Two equations describe every neuron</h2>
+    <p class="lead mut">These use the live values from the Simulator tab. Change a slider there and the numbers here update.</p>
+    <div class="ctl" style="margin-top:16px">
+      <div class="eqbig">z = Σ w<sub>i</sub>x<sub>i</sub> + b = w<sup>T</sup>x + b &nbsp;&nbsp;·&nbsp;&nbsp; a = f(z)</div>
+      <div class="eqbig" id="meq" style="font-size:clamp(18px,2.4vw,26px);margin-top:10px"></div>
+    </div>
+    <div class="grid2">
+      <div>
+        <h3 style="font-size:22px;margin-bottom:8px">Each symbol, with its analogy</h3>
+        <div class="tbl"><table class="stack">
+          <thead><tr><th>Symbol</th><th>Meaning</th><th>Analogy</th></tr></thead>
+          <tbody id="sym"></tbody>
+        </table></div>
+      </div>
+      <div>
+        <h3 style="font-size:22px;margin-bottom:8px">Activation functions</h3>
+        <div class="tbl"><table class="stack">
+          <thead><tr><th>Name</th><th>f(z)</th><th>Output range</th><th>Now</th></tr></thead>
+          <tbody id="afs"></tbody>
+        </table></div>
+      </div>
+    </div>
+    <div style="margin-top:24px">
+      <div style="display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:8px">
+        <h3 style="font-size:22px">The same neuron in Python (NumPy)</h3>
+        <button id="copy">Copy code</button>
+      </div>
+      <pre><code id="code"></code></pre>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt = (v, d = 2) => { const r = Number(v.toFixed(d)); return (Object.is(r, -0) ? 0 : r).toString().replace('-', '−'); };
+const F = {
+  sigmoid: { f: z => 1 / (1 + Math.exp(-z)), name: 'Sigmoid', eq: '1 / (1 + e^(−z))', rng: '0 to 1', yr: [-0.15, 1.15] },
+  relu: { f: z => Math.max(0, z), name: 'ReLU', eq: 'max(0, z)', rng: '0 to ∞', yr: [-1, 6] },
+  step: { f: z => z >= 0 ? 1 : 0, name: 'Step', eq: '1 if z ≥ 0, else 0', rng: '0 or 1', yr: [-0.15, 1.15] },
+  tanh: { f: Math.tanh, name: 'Tanh', eq: '(e^z − e^(−z)) / (e^z + e^(−z))', rng: '−1 to 1', yr: [-1.2, 1.2] },
+  linear: { f: z => z, name: 'Linear', eq: 'z', rng: '−∞ to ∞', yr: [-6, 6] },
+};
+
+/* ---------------- tabs ---------------- */
+const tabs = ['simulator', 'weights', 'activation', 'bias', 'math'];
+function route() {
+  const t = tabs.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'simulator';
+  document.querySelectorAll('section[data-tab]').forEach(s => s.classList.toggle('on', s.dataset.tab === t));
+  document.querySelectorAll('#nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + t) || a.removeAttribute('aria-current'));
+  document.querySelectorAll('#nav a').forEach(a => { if (a.getAttribute('href') === '#' + t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (t === 'activation') drawFare();
+  if (t === 'bias') drawBias();
+  if (t === 'math') renderMath();
+}
+addEventListener('hashchange', route);
+
+/* ---------------- simulator ---------------- */
+const S = { x: [1.5, -0.8, 2.0], w: [0.9, 1.4, -0.5], b: 0.6, act: 'sigmoid', stage: 0 };
+const sliders = (host, items) => {
+  host.innerHTML = items.map(it => `<div class="row"><label for="${it.id}">${it.label}</label><input type="range" id="${it.id}" min="${it.min}" max="${it.max}" step="${it.step}" value="${it.v}"><output id="${it.id}o"></output></div>`).join('');
+};
+sliders($('#cx'), [0, 1, 2].map(i => ({ id: 'x' + i, label: `Input x${'₁₂₃'[i]}`, min: -3, max: 3, step: 0.1, v: S.x[i] })));
+sliders($('#cw'), [0, 1, 2].map(i => ({ id: 'w' + i, label: `Weight w${'₁₂₃'[i]}`, min: -2, max: 2, step: 0.1, v: S.w[i] })));
+sliders($('#cb'), [{ id: 'b', label: 'Bias b', min: -3, max: 3, step: 0.1, v: S.b }]);
+
+const P = { in: [[90, 95], [90, 215], [90, 335]], sum: [400, 215], bias: [400, 55], act: [580, 215], out: [730, 215] };
+const net = $('#net');
+const el = (tag, at, parent = net) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); parent.appendChild(e); return e; };
+
+const G = {};
+function buildNet() {
+  net.innerHTML = '';
+  G.edges = P.in.map(p => el('line', { x1: p[0], y1: p[1], x2: P.sum[0], y2: P.sum[1], 'stroke-linecap': 'round' }));
+  G.bEdge = el('line', { x1: P.bias[0], y1: P.bias[1] + 26, x2: P.sum[0], y2: P.sum[1] - 46, stroke: 'var(--mut)', 'stroke-width': 3 });
+  G.sEdge = el('line', { x1: P.sum[0] + 46, y1: P.sum[1], x2: P.act[0] - 66, y2: P.act[1], stroke: 'var(--mut)', 'stroke-width': 3 });
+  G.aEdge = el('line', { x1: P.act[0] + 66, y1: P.act[1], x2: P.out[0] - 40, y2: P.out[1], stroke: 'var(--mut)', 'stroke-width': 3 });
+  G.wl = P.in.map((p, i) => {
+    const g = el('g', {});
+    const mx = p[0] + (P.sum[0] - p[0]) * 0.4, my = p[1] + (P.sum[1] - p[1]) * 0.4;
+    el('rect', { x: mx - 48, y: my - 34, width: 96, height: 58, rx: 10, fill: 'var(--bg)', stroke: 'var(--line)' }, g);
+    const t = el('text', { x: mx, y: my - 14, 'text-anchor': 'middle', class: 'lab' }, g);
+    const pr = el('text', { x: mx, y: my + 18, 'text-anchor': 'middle', class: 'val' }, g);
+    return { g, t, pr };
+  });
+  G.in = P.in.map((p, i) => {
+    const g = el('g', { class: 'node' });
+    el('circle', { cx: p[0], cy: p[1], r: 38, fill: 'var(--panel)', stroke: 'var(--ink)', 'stroke-width': 2.5 }, g);
+    el('text', { x: p[0], y: p[1] - 6, 'text-anchor': 'middle', class: 'small' }, g).textContent = 'x' + '₁₂₃'[i];
+    const v = el('text', { x: p[0], y: p[1] + 16, 'text-anchor': 'middle', class: 'val' }, g);
+    return { g, v };
+  });
+  // bias node
+  G.bn = el('g', { class: 'node' });
+  el('rect', { x: P.bias[0] - 58, y: P.bias[1] - 26, width: 116, height: 52, rx: 12, fill: 'var(--panel)', stroke: 'var(--ink)', 'stroke-width': 2.5 }, G.bn);
+  el('text', { x: P.bias[0] - 30, y: P.bias[1] + 6, 'text-anchor': 'middle', class: 'small' }, G.bn).textContent = 'bias';
+  G.bv = el('text', { x: P.bias[0] + 22, y: P.bias[1] + 7, 'text-anchor': 'middle', class: 'val' }, G.bn);
+  // sum
+  G.sn = el('g', { class: 'node' });
+  G.sc = el('circle', { cx: P.sum[0], cy: P.sum[1], r: 46, fill: 'var(--panel)', stroke: 'var(--ink)', 'stroke-width': 2.5 }, G.sn);
+  el('text', { x: P.sum[0], y: P.sum[1] - 8, 'text-anchor': 'middle', style: 'font-size:26px;font-weight:800' }, G.sn).textContent = 'Σ';
+  G.sv = el('text', { x: P.sum[0], y: P.sum[1] + 22, 'text-anchor': 'middle', class: 'val' }, G.sn);
+  el('text', { x: P.sum[0], y: P.sum[1] + 74, 'text-anchor': 'middle', class: 'small' }, G.sn).textContent = 'z = Σ w·x + b';
+  // activation box
+  G.an = el('g', { class: 'node' });
+  el('rect', { x: P.act[0] - 66, y: P.act[1] - 52, width: 132, height: 104, rx: 14, fill: 'var(--panel)', stroke: 'var(--ink)', 'stroke-width': 2.5 }, G.an);
+  el('line', { x1: P.act[0] - 54, y1: P.act[1], x2: P.act[0] + 54, y2: P.act[1], stroke: 'var(--line)' }, G.an);
+  el('line', { x1: P.act[0], y1: P.act[1] - 42, x2: P.act[0], y2: P.act[1] + 42, stroke: 'var(--line)' }, G.an);
+  G.curve = el('path', { fill: 'none', stroke: 'var(--ink)', 'stroke-width': 3 }, G.an);
+  G.dot = el('circle', { r: 7, fill: 'var(--y)', stroke: '#101418', 'stroke-width': 2 }, G.an);
+  G.an_t = el('text', { x: P.act[0], y: P.act[1] + 74, 'text-anchor': 'middle', class: 'small' }, G.an);
+  // output
+  G.on = el('g', { class: 'node' });
+  G.oc = el('circle', { cx: P.out[0], cy: P.out[1], r: 40, fill: 'var(--y)', stroke: '#101418', 'stroke-width': 2.5 }, G.on);
+  el('text', { x: P.out[0], y: P.out[1] - 8, 'text-anchor': 'middle', class: 'small', style: 'fill:#101418' }, G.on).textContent = 'a';
+  G.ov = el('text', { x: P.out[0], y: P.out[1] + 16, 'text-anchor': 'middle', class: 'val', style: 'fill:#101418' }, G.on);
+  el('text', { x: P.out[0], y: P.out[1] + 70, 'text-anchor': 'middle', class: 'small' }, G.on).textContent = 'output';
+  G.pulses = el('g', {});
+}
+buildNet();
+
+const calc = () => {
+  const prod = S.x.map((x, i) => x * S.w[i]);
+  const sum = prod.reduce((a, b) => a + b, 0);
+  const z = sum + S.b;
+  const a = F[S.act].f(z);
+  return { prod, sum, z, a };
+};
+
+const STEPS = [
+  { t: 'Inputs arrive', say: 'Step 1: the three input values arrive at the neuron.' },
+  { t: 'Multiply by weights', say: 'Step 2: each input is multiplied by its own weight. Thicker lines mean bigger weights; red means negative.' },
+  { t: 'Add them up', say: 'Step 3: the neuron adds all the weighted inputs together.' },
+  { t: 'Add the bias', say: 'Step 4: the bias shifts the total up or down. The result is z.' },
+  { t: 'Activate', say: 'Step 5: the activation function turns z into the final output a.' },
+];
+
+function render() {
+  const { prod, sum, z, a } = calc();
+  const st = S.stage, all = st === 0;
+  const vis = k => all || st >= k;
+  // edges
+  G.edges.forEach((e, i) => {
+    const w = S.w[i];
+    e.setAttribute('stroke', w >= 0 ? 'var(--pos)' : 'var(--neg)');
+    e.setAttribute('stroke-width', 2 + Math.abs(w) * 5);
+    e.setAttribute('opacity', vis(2) ? 1 : 0.25);
+    G.wl[i].t.textContent = '× ' + fmt(w, 1);
+    G.wl[i].t.style.fill = w >= 0 ? 'var(--pos)' : 'var(--neg)';
+    G.wl[i].pr.textContent = vis(2) ? '= ' + fmt(prod[i]) : '';
+    G.wl[i].pr.setAttribute('x', +G.wl[i].t.getAttribute('x') + 0);
+    G.in[i].v.textContent = fmt(S.x[i], 1);
+  });
+  // move product label below edge label nicely
+  G.wl.forEach(o => o.pr.setAttribute('y', +o.t.getAttribute('y') + 26));
+  G.in.forEach(n => n.g.classList.toggle('dim', !vis(1)));
+  G.bv.textContent = (S.b >= 0 ? '+' : '') + fmt(S.b, 1);
+  G.bn.classList.toggle('dim', !vis(4));
+  G.bEdge.setAttribute('opacity', vis(4) ? 1 : 0.2);
+  G.sn.classList.toggle('dim', !vis(3));
+  G.sv.textContent = all || st >= 4 ? fmt(z) : st >= 3 ? fmt(sum) : '';
+  G.sEdge.setAttribute('opacity', vis(5) ? 1 : 0.2);
+  G.an.classList.toggle('dim', !vis(5));
+  G.aEdge.setAttribute('opacity', vis(5) ? 1 : 0.2);
+  G.on.classList.toggle('dim', !vis(5));
+  G.ov.textContent = vis(5) ? fmt(a) : '?';
+  // activation mini curve
+  const A = F[S.act], [y0, y1] = A.yr;
+  const mx = z => P.act[0] - 54 + (z + 6) / 12 * 108;
+  const my = v => P.act[1] + 42 - (Math.min(Math.max(v, y0), y1) - y0) / (y1 - y0) * 84;
+  let d = '';
+  for (let k = 0; k <= 120; k++) { const zz = -6 + k / 10; d += (k ? 'L' : 'M') + mx(zz).toFixed(1) + ' ' + my(A.f(zz)).toFixed(1); }
+  G.curve.setAttribute('d', d);
+  const zc = Math.max(-6, Math.min(6, z));
+  G.dot.setAttribute('cx', mx(zc)); G.dot.setAttribute('cy', my(A.f(zc)));
+  G.an_t.textContent = A.name + ': ' + A.eq;
+  // step cards
+  const eqs = [
+    `x = [${S.x.map(v => fmt(v, 1)).join(', ')}]`,
+    prod.map((p, i) => `${fmt(S.x[i], 1)}×${fmt(S.w[i], 1)} = ${fmt(p)}`).join('<br>'),
+    `${prod.map(p => fmt(p)).join(' + ').replace(/\+ −/g, '− ')} = ${fmt(sum)}`,
+    `z = ${fmt(sum)} ${S.b >= 0 ? '+' : '−'} ${fmt(Math.abs(S.b), 1)} = ${fmt(z)}`,
+    `a = ${A.name}(${fmt(z)}) = ${fmt(a, 3)}`,
+  ];
+  $('#steps').innerHTML = STEPS.map((s, i) => `<div class="st ${all ? '' : st === i + 1 ? 'cur' : st < i + 1 ? 'fut' : ''}"><span class="n">Step ${i + 1}</span><b>${s.t}</b><div class="eq">${eqs[i]}</div></div>`).join('');
+  $('#say').textContent = all ? `Output a = ${fmt(a, 3)}. Press Play to see how the neuron got there.` : STEPS[st - 1].say;
+  [0, 1, 2].forEach(i => { $('#x' + i + 'o').textContent = fmt(S.x[i], 1); $('#w' + i + 'o').textContent = fmt(S.w[i], 1); });
+  $('#bo').textContent = fmt(S.b, 1);
+}
+
+// pulses
+let raf = null;
+function pulse(paths, dur, done) {
+  if (RM) { done && done(); return; }
+  const dots = paths.map(p => el('circle', { r: p.r, fill: p.c, stroke: '#101418', 'stroke-width': 1.5 }, G.pulses));
+  const t0 = performance.now();
+  const tick = now => {
+    const t = Math.min(1, (now - t0) / dur), e = t < .5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
+    dots.forEach((d, i) => { const p = paths[i]; d.setAttribute('cx', p.x1 + (p.x2 - p.x1) * e); d.setAttribute('cy', p.y1 + (p.y2 - p.y1) * e); });
+    if (t < 1) raf = requestAnimationFrame(tick); else { dots.forEach(d => d.remove()); done && done(); }
+  };
+  raf = requestAnimationFrame(tick);
+}
+function stopAnim() { cancelAnimationFrame(raf); G.pulses.innerHTML = ''; clearTimeout(timer); playing = false; $('#play').textContent = 'Play the pass'; }
+function animStage(st, done) {
+  const { prod } = calc();
+  if (st === 2) pulse(P.in.map((p, i) => ({ x1: p[0], y1: p[1], x2: P.sum[0], y2: P.sum[1], r: 6 + Math.min(10, Math.abs(prod[i]) * 3), c: prod[i] >= 0 ? 'var(--pos)' : 'var(--neg)' })), 1100, done);
+  else if (st === 4) pulse([{ x1: P.bias[0], y1: P.bias[1] + 26, x2: P.sum[0], y2: P.sum[1] - 40, r: 9, c: 'var(--y)' }], 700, done);
+  else if (st === 5) pulse([{ x1: P.sum[0] + 46, y1: P.sum[1], x2: P.out[0], y2: P.out[1], r: 10, c: 'var(--y)' }], 1100, done);
+  else done && done();
+}
+let playing = false, timer = null;
+function goStage(st, auto) {
+  S.stage = st; render();
+  animStage(st, () => { if (auto && playing) timer = setTimeout(() => { if (st < 5) goStage(st + 1, true); else { playing = false; $('#play').textContent = 'Play again'; } }, RM ? 1400 : 900); });
+}
+$('#play').addEventListener('click', () => { if (playing) { stopAnim(); return; } stopAnim(); playing = true; $('#play').textContent = 'Pause'; goStage(1, true); });
+$('#next').addEventListener('click', () => { stopAnim(); goStage(S.stage >= 5 || S.stage === 0 ? 1 : S.stage + 1, false); });
+$('#live').addEventListener('click', () => { stopAnim(); S.stage = 0; render(); });
+$('#rnd').addEventListener('click', () => {
+  const r = (lo, hi) => Math.round((lo + Math.random() * (hi - lo)) * 10) / 10;
+  S.x = S.x.map(() => r(-3, 3)); S.w = S.w.map(() => r(-2, 2)); S.b = r(-3, 3);
+  [0, 1, 2].forEach(i => { $('#x' + i).value = S.x[i]; $('#w' + i).value = S.w[i]; }); $('#b').value = S.b;
+  render();
+});
+[0, 1, 2].forEach(i => {
+  $('#x' + i).addEventListener('input', e => { S.x[i] = +e.target.value; render(); });
+  $('#w' + i).addEventListener('input', e => { S.w[i] = +e.target.value; render(); });
+});
+$('#b').addEventListener('input', e => { S.b = +e.target.value; render(); });
+$('#act').addEventListener('change', e => { S.act = e.target.value; render(); });
+
+/* ---------------- weights / interview ---------------- */
+const FEATS = [['exp', 'Experience'], ['com', 'Communication'], ['code', 'Coding test'], ['team', 'Teamwork'], ['sal', 'Salary expectation']];
+const CANDS = { Asha: { exp: 3, com: 8, code: 9, team: 7, sal: 6 }, Rohan: { exp: 8, com: 5, code: 6, team: 6, sal: 9 }, Meera: { exp: 5, com: 9, code: 4, team: 9, sal: 4 } };
+const INTV = { 'Tech lead': { exp: .3, com: .2, code: .9, team: .3, sal: -.2 }, 'Client manager': { exp: .4, com: .9, code: .1, team: .5, sal: -.2 }, 'Budget-strict HR': { exp: .5, com: .3, code: .3, team: .3, sal: -.8 } };
+const W = { x: { ...CANDS.Asha }, w: { ...INTV['Tech lead'] }, c: 'Asha', i: 'Tech lead', last: null };
+const THR = 10;
+const chips = (host, obj, key) => { host.innerHTML = Object.keys(obj).map(k => `<button data-k="${k}">${k}</button>`).join(''); host.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; W[key] = b.dataset.k; if (key === 'c') W.x = { ...CANDS[b.dataset.k] }; else W.w = { ...INTV[b.dataset.k] }; syncFeat(); renderW(); }); };
+chips($('#cand'), CANDS, 'c'); chips($('#intv'), INTV, 'i');
+$('#feats').innerHTML = FEATS.map(([k, n]) => `<div class="feat"><b class="nm">${n}</b>
+  <div class="row" style="grid-template-columns:minmax(0,1fr) 2.6em"><input type="range" id="fx-${k}" min="0" max="10" step="1" aria-label="${n} score"><output id="fx-${k}o"></output></div>
+  <div class="row" style="grid-template-columns:minmax(0,1fr) 3em"><input type="range" id="fw-${k}" min="-1" max="1" step="0.1" aria-label="${n} weight"><output id="fw-${k}o"></output></div>
+  <div class="bar" id="fb-${k}"><i></i><span></span></div></div>`).join('');
+function syncFeat() { FEATS.forEach(([k]) => { $('#fx-' + k).value = W.x[k]; $('#fw-' + k).value = W.w[k]; }); }
+FEATS.forEach(([k]) => {
+  $('#fx-' + k).addEventListener('input', e => { W.x[k] = +e.target.value; W.c = null; renderW(); });
+  $('#fw-' + k).addEventListener('input', e => { W.w[k] = +e.target.value; W.i = null; renderW(); });
+});
+function renderW() {
+  let s = 0;
+  FEATS.forEach(([k]) => {
+    const c = W.x[k] * W.w[k]; s += c;
+    $('#fx-' + k + 'o').textContent = W.x[k]; $('#fw-' + k + 'o').textContent = fmt(W.w[k], 1);
+    const b = $('#fb-' + k), i = b.querySelector('i'), pct = Math.min(50, Math.abs(c) / 10 * 50);
+    i.style.left = (c >= 0 ? 50 : 50 - pct) + '%'; i.style.width = pct + '%';
+    i.style.background = c >= 0 ? 'var(--pos)' : 'var(--neg)'; i.style.opacity = .35;
+    b.querySelector('span').textContent = (c > 0 ? '+' : '') + fmt(c, 1);
+  });
+  document.querySelectorAll('#cand button').forEach(b => b.classList.toggle('on', b.dataset.k === W.c));
+  document.querySelectorAll('#intv button').forEach(b => b.classList.toggle('on', b.dataset.k === W.i));
+  $('#wsc').textContent = fmt(s, 1);
+  const pos = v => Math.max(0, Math.min(100, (v + 10) / 40 * 100));
+  $('#wthr').style.left = pos(THR) + '%'; $('#wmk').style.left = pos(s) + '%';
+  const hired = s >= THR, st = $('#stamp');
+  st.textContent = hired ? 'HIRED' : 'NOT HIRED'; st.style.color = hired ? 'var(--pos)' : 'var(--neg)';
+  if (W.last !== hired) { st.classList.remove('pop'); void st.offsetWidth; st.classList.add('pop'); W.last = hired; }
+}
+syncFeat();
+
+/* ---------------- activation / taxi ---------------- */
+const POL = [
+  { k: 'relu', n: 'ReLU · Free zone, then meter', d: 'Nothing for the first 3 km, then ₹25 per km. Never negative.', f: d => 25 * Math.max(0, d - 3), c: 'var(--pos)' },
+  { k: 'step', n: 'Step · Fixed airport fare', d: 'Within 3 km is free; any longer trip costs a flat ₹400.', f: d => d > 3 ? 400 : 0, c: 'var(--neg)' },
+  { k: 'sigmoid', n: 'Sigmoid · Capped city fare', d: 'Rises smoothly with distance but never above ₹600.', f: d => 600 / (1 + Math.exp(-0.5 * (d - 3) + 2.5)), c: '#b07a00' },
+  { k: 'linear', n: 'Linear · Plain meter', d: '₹25 for every km, straight from the start.', f: d => 25 * d, c: 'var(--mut)' },
+];
+const T = { d: 6, p: 'relu', anim: null };
+$('#pols').innerHTML = POL.map(p => `<button data-k="${p.k}"><span>${p.n}</span><small>${p.d}</small></button>`).join('');
+$('#pols').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; T.p = b.dataset.k; drawFare(); });
+$('#km').addEventListener('input', e => { T.d = +e.target.value; drawFare(); });
+$('#drive').addEventListener('click', () => {
+  cancelAnimationFrame(T.anim);
+  if (RM) { T.d = 20; $('#km').value = 20; drawFare(); return; }
+  const t0 = performance.now();
+  const tick = now => { const t = Math.min(1, (now - t0) / 6000); T.d = Math.round(t * 200) / 10; $('#km').value = T.d; drawFare(); if (t < 1) T.anim = requestAnimationFrame(tick); };
+  T.anim = requestAnimationFrame(tick);
+});
+function drawRoad() {
+  const r = $('#road'); r.innerHTML = '';
+  const X = d => 40 + d / 20 * 720;
+  el('rect', { x: 0, y: 86, width: 800, height: 40, fill: 'var(--panel)' }, r);
+  el('rect', { x: X(0), y: 86, width: X(3) - X(0), height: 40, fill: 'var(--y)', opacity: .45 }, r);
+  el('text', { x: X(1.5), y: 144, 'text-anchor': 'middle' }, r).textContent = 'included zone';
+  el('line', { x1: 0, y1: 106, x2: 800, y2: 106, stroke: 'var(--mut)', 'stroke-dasharray': '14 12', 'stroke-width': 2 }, r);
+  for (let k = 0; k <= 20; k += 2) { el('line', { x1: X(k), y1: 126, x2: X(k), y2: 132, stroke: 'var(--mut)' }, r); el('text', { x: X(k), y: 80, 'text-anchor': 'middle' }, r).textContent = k + ' km'; }
+  const tx = X(T.d), g = el('g', { transform: `translate(${tx - 40},30)` }, r);
+  el('path', { d: 'M4 52 L8 34 Q10 28 18 28 L26 28 L34 14 Q36 10 42 10 L58 10 Q64 10 66 14 L72 28 Q80 28 80 36 L80 52 Z', fill: '#ffd84a', stroke: '#101418', 'stroke-width': 2 }, g);
+  el('path', { d: 'M36 16 L42 14 L56 14 L62 26 L32 26 Z', fill: '#cfe3f3', stroke: '#101418', 'stroke-width': 1.5 }, g);
+  el('rect', { x: 38, y: 2, width: 18, height: 8, rx: 2, fill: '#101418' }, g);
+  el('rect', { x: 4, y: 40, width: 76, height: 5, fill: '#101418', opacity: .8 }, g);
+  el('circle', { cx: 22, cy: 54, r: 9, fill: '#101418' }, g); el('circle', { cx: 22, cy: 54, r: 4, fill: '#9aa4b2' }, g);
+  el('circle', { cx: 62, cy: 54, r: 9, fill: '#101418' }, g); el('circle', { cx: 62, cy: 54, r: 4, fill: '#9aa4b2' }, g);
+}
+function drawFare() {
+  drawRoad();
+  const svg = $('#fare'), W2 = svg.clientWidth || 700, H = 320, L = 56, R = 16, Tp = 16, B = 40;
+  svg.setAttribute('viewBox', `0 0 ${W2} ${H}`); svg.innerHTML = '';
+  const X = d => L + d / 20 * (W2 - L - R), Y = v => H - B - v / 650 * (H - B - Tp);
+  for (let v = 0; v <= 600; v += 200) { el('line', { x1: L, x2: W2 - R, y1: Y(v), y2: Y(v), stroke: 'var(--line)' }, svg); el('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end' }, svg).textContent = '₹' + v; }
+  for (let k = 0; k <= 20; k += 5) el('text', { x: X(k), y: H - B + 20, 'text-anchor': 'middle' }, svg).textContent = k + ' km';
+  el('text', { x: W2 - R, y: H - 4, 'text-anchor': 'end' }, svg).textContent = 'distance  (like z)';
+  el('line', { x1: X(3), x2: X(3), y1: Tp, y2: H - B, stroke: 'var(--mut)', 'stroke-dasharray': '4 4' }, svg);
+  const cur = POL.find(p => p.k === T.p);
+  POL.forEach(p => {
+    let d = ''; for (let k = 0; k <= 400; k++) { const dd = k / 20; d += (k ? 'L' : 'M') + X(dd).toFixed(1) + ' ' + Y(p.f(dd)).toFixed(1); }
+    el('path', { d, fill: 'none', stroke: p.c, 'stroke-width': p === cur ? 4 : 1.5, opacity: p === cur ? 1 : .35 }, svg);
+  });
+  const fv = cur.f(T.d);
+  el('line', { x1: X(T.d), x2: X(T.d), y1: Y(fv), y2: H - B, stroke: 'var(--ink)', 'stroke-width': 1.5 }, svg);
+  el('circle', { cx: X(T.d), cy: Y(fv), r: 9, fill: '#ffd84a', stroke: '#101418', 'stroke-width': 2.5 }, svg);
+  $('#fv').textContent = '₹' + Math.round(fv);
+  $('#kmo').textContent = T.d.toFixed(1) + ' km';
+  document.querySelectorAll('#pols button').forEach(b => b.classList.toggle('on', b.dataset.k === T.p));
+}
+
+/* ---------------- bias ---------------- */
+const B = { w: 1, b: -6 };
+const BPRE = { 'Eager startup': [1, -3], 'Typical company': [1, -6], 'Elite firm': [1.5, -12], 'No bias (b = 0)': [1, 0] };
+$('#bpre').innerHTML = Object.keys(BPRE).map(k => `<button data-k="${k}">${k}</button>`).join('');
+$('#bpre').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; [B.w, B.b] = BPRE[b.dataset.k]; $('#bw').value = B.w; $('#bb').value = B.b; drawBias(); });
+$('#bw').addEventListener('input', e => { B.w = +e.target.value; drawBias(); });
+$('#bb').addEventListener('input', e => { B.b = +e.target.value; drawBias(); });
+const CS = [1.2, 2.6, 3.8, 4.9, 5.8, 6.7, 7.6, 8.5, 9.4];
+function drawBias() {
+  const svg = $('#bias'), W2 = svg.clientWidth || 700, H = 360, L = 48, R = 16, Tp = 20, Bt = 44;
+  svg.setAttribute('viewBox', `0 0 ${W2} ${H}`); svg.innerHTML = '';
+  const X = x => L + x / 10 * (W2 - L - R), Y = v => H - Bt - v * (H - Bt - Tp);
+  [0, .5, 1].forEach(v => { el('line', { x1: L, x2: W2 - R, y1: Y(v), y2: Y(v), stroke: 'var(--line)', 'stroke-dasharray': v === .5 ? '5 5' : '' }, svg); el('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end' }, svg).textContent = v; });
+  for (let k = 0; k <= 10; k += 2) el('text', { x: X(k), y: H - Bt + 20, 'text-anchor': 'middle' }, svg).textContent = k;
+  el('text', { x: W2 - R, y: H - 6, 'text-anchor': 'end' }, svg).textContent = 'candidate score x';
+  el('text', { x: L, y: 12 }, svg).textContent = 'hire probability a';
+  const sg = x => 1 / (1 + Math.exp(-(B.w * x + B.b)));
+  const dp = -B.b / B.w;
+  if (dp >= 0 && dp <= 10) {
+    el('rect', { x: X(dp), y: Tp, width: X(10) - X(dp), height: H - Bt - Tp, fill: 'var(--y)', opacity: .22 }, svg);
+    el('line', { x1: X(dp), x2: X(dp), y1: Tp, y2: H - Bt, stroke: 'var(--ink)', 'stroke-width': 2 }, svg);
+  }
+  let d = ''; for (let k = 0; k <= 200; k++) { const x = k / 20; d += (k ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(sg(x)).toFixed(1); }
+  el('path', { d, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 3.5 }, svg);
+  let n = 0;
+  CS.forEach(x => { const p = sg(x), h = p >= .5; n += h; el('circle', { cx: X(x), cy: Y(p), r: 9, fill: h ? 'var(--pos)' : 'var(--bg)', stroke: h ? 'var(--pos)' : 'var(--mut)', 'stroke-width': 2.5 }, svg); });
+  $('#bwo').textContent = fmt(B.w, 1); $('#bbo').textContent = fmt(B.b, 1);
+  $('#bdp').textContent = dp < 0 ? 'below 0' : dp > 10 ? 'above 10' : 'x = ' + fmt(dp, 1);
+  $('#bhc').textContent = `${n} of ${CS.length} candidates hired`;
+  const key = Object.keys(BPRE).find(k => BPRE[k][0] === B.w && BPRE[k][1] === B.b);
+  document.querySelectorAll('#bpre button').forEach(b => b.classList.toggle('on', b.dataset.k === key));
+}
+
+/* ---------------- math ---------------- */
+function renderMath() {
+  const { prod, sum, z, a } = calc(), A = F[S.act];
+  const terms = S.x.map((x, i) => `<span class="${S.w[i] >= 0 ? 'p' : 'q'}">(${fmt(S.w[i], 1)})</span>(${fmt(x, 1)})`).join(' + ');
+  $('#meq').innerHTML = `z = ${terms} + (${fmt(S.b, 1)}) = <b>${fmt(z)}</b><br>a = ${A.name}(${fmt(z)}) = <span class="key" style="padding:2px 10px;border-radius:8px">${fmt(a, 3)}</span>`;
+  const rows = [
+    ['x = [x₁, x₂, x₃]', 'Inputs: the data features', "Candidate's scores", `[${S.x.map(v => fmt(v, 1)).join(', ')}]`],
+    ['w = [w₁, w₂, w₃]', 'Weights: importance of each input, learned in training', "Interviewer's priorities", `[${S.w.map(v => fmt(v, 1)).join(', ')}]`],
+    ['b', 'Bias: shifts the threshold, also learned', "Company's hiring mood", fmt(S.b, 1)],
+    ['z = wᵀx + b', 'Pre-activation: weighted sum plus bias', 'Total interview score / distance travelled', fmt(z)],
+    ['f( )', 'Activation function: adds non-linearity', 'The taxi fare rule', A.name],
+    ['a = f(z)', 'Output passed to the next layer', 'Hired or not / fare on the meter', fmt(a, 3)],
+  ];
+  $('#sym').innerHTML = rows.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}<br><span class="mut">now: ${r[3]}</span></td></tr>`).join('');
+  $('#afs').innerHTML = Object.entries(F).map(([k, v]) => `<tr${k === S.act ? ' style="background:var(--y);color:#101418"' : ''}><td><b>${v.name}</b></td><td>${v.eq}</td><td>${v.rng}</td><td>${fmt(v.f(z), 3)}</td></tr>`).join('');
+  const py = {
+    sigmoid: 'return 1 / (1 + np.exp(-z))', relu: 'return np.maximum(0, z)', step: 'return np.where(z >= 0, 1.0, 0.0)', tanh: 'return np.tanh(z)', linear: 'return z',
+  }[S.act];
+  $('#code').textContent =
+`import numpy as np
+
+x = np.array([${S.x.map(v => v.toFixed(1)).join(', ')}])   # inputs
+w = np.array([${S.w.map(v => v.toFixed(1)).join(', ')}])   # weights
+b = ${S.b.toFixed(1)}                         # bias
+
+def activation(z):          # ${A.name}
+    ${py}
+
+z = np.dot(w, x) + b        # weighted sum + bias
+a = activation(z)           # neuron output
+
+print("products:", w * x)   # ${prod.map(p => p.toFixed(2)).join(', ')}
+print("z =", round(z, 4))   # ${z.toFixed(4)}
+print("a =", round(float(a), 4))   # ${a.toFixed(4)}`;
+}
+$('#copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#code').textContent); $('#copy').textContent = 'Copied'; } catch { $('#copy').textContent = 'Select and copy'; } setTimeout(() => $('#copy').textContent = 'Copy code', 1800); });
+
+/* ---------------- boot ---------------- */
+const ro = new ResizeObserver(() => { const t = location.hash.slice(1); if (t === 'activation') drawFare(); if (t === 'bias') drawBias(); });
+ro.observe(document.body);
+render(); renderW(); route();
+}
+</script>
+</body>
+</html>
